@@ -22,6 +22,7 @@ Node.js server (no dependencies) that serves the ECANTEEN page and stores menu a
 - `POST /api/orders/paid`: staff marks an order paid (cash or UPI at the counter)
 - `GET /api/report?date=YYYY-MM-DD`: staff only, daily sales (orders, cancelled, sales, collected, top items)
 - `PUT /api/pay`: staff only, saves the UPI QR image and UPI ID shown to students (`GET /api/state` returns it as `pay`)
+- `PUT /api/timings`: staff only, canteen open/close time and open days (`GET /api/state` returns it as `timings`)
 - `PUT /api/menu`, `PUT /api/orders`: staff only (menu edits, order status)
 
 ## Test / Docker

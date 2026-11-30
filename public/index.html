@@ -256,13 +256,18 @@ try{sname=JSON.parse(atob(stok.split('.')[0].replace(/-/g,'+').replace(/_/g,'/')
 const authH=()=>tok?{Authorization:'Bearer '+tok}:stok?{Authorization:'Bearer '+stok}:{};
 const jh=()=>({'Content-Type':'application/json',...authH()});
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}
-  if(tok&&(k==='cq_menu'||k==='cq_orders'||k==='cq_pay'))fetch('/api/'+k.slice(3),{method:'PUT',headers:jh(),body:JSON.stringify(v)}).then(r=>{if(r.status===403){tok='';unlocked=false;staff=null;localStorage.removeItem('cq_tok');toast('Session expired. Please sign in again.');render()}else if(!r.ok)r.json().then(d=>toast(d.error||'Could not save'))}).catch(()=>toast('Server not reachable'))};
-async function pull(){try{const r=await fetch('/api/state?name='+encodeURIComponent(ld('cq_user','')),{headers:authH()});if(!r.ok)return;const d=await r.json();localStorage.setItem('cq_menu',JSON.stringify(d.menu));localStorage.setItem('cq_orders',JSON.stringify(d.orders));if(d.pay)localStorage.setItem('cq_pay',JSON.stringify(d.pay))}catch(e){}}
+  if(tok&&(k==='cq_menu'||k==='cq_orders'||k==='cq_pay'||k==='cq_timings'))fetch('/api/'+k.slice(3),{method:'PUT',headers:jh(),body:JSON.stringify(v)}).then(r=>{if(r.status===403){tok='';unlocked=false;staff=null;localStorage.removeItem('cq_tok');toast('Session expired. Please sign in again.');render()}else if(!r.ok)r.json().then(d=>toast(d.error||'Could not save'))}).catch(()=>toast('Server not reachable'))};
+async function pull(){try{const r=await fetch('/api/state?name='+encodeURIComponent(ld('cq_user','')),{headers:authH()});if(!r.ok)return;const d=await r.json();localStorage.setItem('cq_menu',JSON.stringify(d.menu));localStorage.setItem('cq_orders',JSON.stringify(d.orders));if(d.pay)localStorage.setItem('cq_pay',JSON.stringify(d.pay));if(d.timings)localStorage.setItem('cq_timings',JSON.stringify(d.timings))}catch(e){}}
 const refresh=()=>pull().then(()=>{sync();render()});
 const loadRep=()=>fetch('/api/report',{headers:authH()}).then(r=>r.ok?r.json():null).then(d=>{rep=d;render()}).catch(()=>{});
 const extra=o=>'<div class="row" style="margin:-4px 0 12px"><span class="mut">'+(o.status==='Cancelled'?'Cancelled':o.paid?'✅ Payment confirmed':'Pay at the counter or by UPI')+'</span>'+(o.status==='Received'&&!o.paid?'<button class="btn ghost sm" data-a="ocancel" data-id="'+o.id+'">Cancel order</button>':'')+'</div>';
 const authBox=()=>sname?'<div class="row" style="margin-bottom:10px"><span class="mut">Signed in as <b>'+esc(sname)+'</b></span><button class="btn ghost sm" data-a="ssignout">Sign out</button></div>':'<div class="card" style="margin-bottom:12px"><div class="form"><div><label for="anm">Name or roll number</label><input id="anm" data-m="name" value="'+esc(nameDraft)+'"></div><div><label for="apw">Password (4+ characters)</label><input id="apw" type="password" data-m="spw" value="'+esc(spw)+'"></div></div><div class="row" style="margin-top:10px"><button class="btn" data-a="ssign">Sign in</button><button class="btn ghost" data-a="sreg">Create account</button></div><p class="mut" style="margin:8px 0 0">An account keeps your orders private. Guests can still order by name.</p></div>';
-let team=[],nt={id:'',name:'',pin:''};
+let team=[],nt={id:'',name:'',pin:''},showTimes=false,tf=null;
+const DEF_TIMES={open:'08:00',close:'17:00',closedDays:[0],note:''},DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const t12=t=>{const [h,m]=t.split(':').map(Number);return ((h%12)||12)+':'+String(m).padStart(2,'0')+' '+(h<12?'AM':'PM')};
+const isOpen=()=>{const n=new Date();if(timings.closedDays.includes(n.getDay()))return false;const c=n.getHours()*60+n.getMinutes(),[oh,om]=timings.open.split(':').map(Number),[ch,cm]=timings.close.split(':').map(Number);return c>=oh*60+om&&c<ch*60+cm};
+const timesCard=()=>{const d=new Date().getDay(),o=isOpen();return '<div class="card" style="margin:14px 0"><div class="row"><b>🕒 Canteen timings</b><span class="mut">'+(o?'🟢 Open now, closes at '+t12(timings.close):'🔴 Closed right now')+'</span></div>'+DAYS.map((n,i)=>'<div class="ln"'+(i===d?' style="font-weight:800"':'')+'><span>'+n+(i===d?' (today)':'')+'</span><span>'+(timings.closedDays.includes(i)?'Closed':t12(timings.open)+' – '+t12(timings.close))+'</span></div>').join('')+'</div>'};
+const adminTimes=()=>{if(!tf)tf=JSON.parse(JSON.stringify(timings));return '<div class="card" style="max-width:560px"><h2 style="font-size:1.15rem;margin-bottom:6px">Canteen timings</h2><p class="mut" style="margin:0 0 12px">Students see these on the home page.</p><div class="form"><div><label for="tm-o">Opens at</label><input id="tm-o" type="time" data-m="tm-open" value="'+tf.open+'"></div><div><label for="tm-c">Closes at</label><input id="tm-c" type="time" data-m="tm-close" value="'+tf.close+'"></div></div><p class="mut" style="margin:12px 0 6px">Tick the days the canteen is open.</p><div class="row" style="flex-wrap:wrap;gap:12px">'+DAYS.map((n,i)=>'<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-a="tday" data-v="'+i+'"'+(tf.closedDays.includes(i)?'':' checked')+'>'+n.slice(0,3)+'</label>').join('')+'</div><button class="btn" style="margin-top:14px" data-a="savetimes">Save timings</button></div>'};
 const loadTeam=()=>fetch('/api/staff',{headers:authH()}).then(r=>r.ok?r.json():[]).then(d=>{team=d;render()}).catch(()=>{});
 const adminTeam=()=>'<div class="card" style="max-width:560px"><h2 style="font-size:1.15rem;margin-bottom:6px">Add a new staff account</h2><p class="mut" style="margin:0 0 12px">Give each staff member their own ID and PIN. They sign in from the Staff tab.</p><div class="form"><div><label for="t-id">Staff ID</label><input id="t-id" data-m="nt-id" value="'+esc(nt.id)+'" placeholder="e.g. STAFF03" autocomplete="off"></div><div><label for="t-nm">Name</label><input id="t-nm" data-m="nt-name" value="'+esc(nt.name)+'" autocomplete="off"></div><div><label for="t-pn">PIN (4 or more characters)</label><input id="t-pn" type="password" data-m="nt-pin" value="'+esc(nt.pin)+'" autocomplete="new-password"></div></div><button class="btn" style="margin-top:12px" data-a="addstaff">Add staff</button></div><div class="card" style="max-width:560px;margin-top:14px"><b>Current staff</b>'+team.map(u=>'<div class="ln"><span>'+esc(u.id)+' · '+esc(u.name)+'</span>'+(staff&&u.id===staff.id?'<span class="mut">You</span>':u.env?'<span class="mut">Main account</span>':'<button class="btn ghost sm" data-a="delstaff" data-id="'+esc(u.id)+'">Remove</button>')+'</div>').join('')+'</div>';
 const adminReport=()=>!rep?'<div class="empty">Loading today’s report…</div>':'<div class="stats"><div class="stat"><b>'+rep.orders+'</b><span class="mut">orders on '+esc(rep.date)+'</span></div><div class="stat"><b>'+rep.cancelled+'</b><span class="mut">cancelled</span></div><div class="stat"><b>'+inr(rep.revenue)+'</b><span class="mut">sales</span></div><div class="stat"><b>'+inr(rep.collected)+'</b><span class="mut">payment confirmed</span></div></div><div class="card"><b>Top items</b>'+(rep.topItems.length?rep.topItems.map(i=>'<div class="ln"><span>'+esc(i.name)+'</span><span>'+i.qty+' sold</span></div>').join(''):'<p class="mut">No orders yet today.</p>')+'</div><button class="btn ghost sm" style="margin-top:12px" data-a="reload">Refresh report</button>';
@@ -270,9 +275,9 @@ const payRow=o=>'<div class="row" style="margin-top:8px"><span class="mut">'+(o.
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr=n=>'₹'+Number(n).toLocaleString('en-IN');
 let menu=ld('cq_menu',SEED).map(m=>(!m.img&&DEF_IMG[m.id]&&ld('cq_imgv',0)<2)?{...m,img:DEF_IMG[m.id]}:m),orders=ld('cq_orders',[]),user=ld('cq_user',''),seq=ld('cq_seq',100);
-let staff=null,sid='',pe=null,pay=ld('cq_pay',{qr:'',upi:''}),payd=null,paid=false,payref='';let role='student',tab={student:'home',admin:'orders'},cart={},note='',nameDraft=user,placed=null,unlocked=false,pin='',pinErr=false,editId=null,delId=null,filter='all',form=null,cat='All',q='',anim=true,bumpFab=false,demo=0;
+let staff=null,sid='',pe=null,pay=ld('cq_pay',{qr:'',upi:''}),timings=ld('cq_timings',DEF_TIMES),payd=null,paid=false,payref='';let role='student',tab={student:'home',admin:'orders'},cart={},note='',nameDraft=user,placed=null,unlocked=false,pin='',pinErr=false,editId=null,delId=null,filter='all',form=null,cat='All',q='',anim=true,bumpFab=false,demo=0;
 const $=s=>document.querySelector(s);
-const sync=()=>{menu=ld('cq_menu',menu);orders=ld('cq_orders',orders);pay=ld('cq_pay',pay)};
+const sync=()=>{menu=ld('cq_menu',menu);orders=ld('cq_orders',orders);pay=ld('cq_pay',pay);timings=ld('cq_timings',timings)};
 const cartLines=()=>Object.keys(cart).map(id=>({m:menu.find(x=>x.id===id),q:cart[id]})).filter(l=>l.m&&l.q>0);
 const cartTotal=()=>cartLines().reduce((s,l)=>s+l.m.price*l.q,0);
 const cartCount=()=>cartLines().reduce((s,l)=>s+l.q,0);
@@ -287,8 +292,9 @@ function ticket(o,isNew){return '<div class="ticket'+(isNew?' new':'')+'"><div c
 function home(){
   const av=menu.filter(m=>m.on).length,prep=orders.filter(o=>o.status==='Preparing'||o.status==='Received').length,rdy=orders.filter(o=>o.status==='Ready').length;
   const mq=menu.filter(m=>m.on).map(m=>'<span>'+esc(m.em||'🍽️')+' '+esc(m.name)+' '+inr(m.price)+'</span>').join(''),set='<div class="xset">'+mq+'</div>';
-  return '<section class="xhero"><div><span class="xchip"><i></i>Kitchen is live: '+av+' items on the menu</span><h1 class="rise d1">Hot food.<br>Zero queue.</h1><p class="rise d2">Order from ECANTEEN before you reach the counter. Pick your meal, get a token, and collect it fresh.</p><div class="cta rise d3"><button class="btn gold lg" data-a="tab" data-v="menu">Order now</button><button class="btn ghost lg" data-a="tab" data-v="orders">Track my order</button></div></div>'
+  return '<section class="xhero"><div><span class="xchip"><i></i>Kitchen is live: '+av+' items on the menu</span><h1 class="rise d1">Hot food.<br>Zero queue.</h1><p class="rise d2">Order from ECANTEEN before you reach the counter. Pick your meal, get a token, and collect it fresh.</p><div class="cta rise d3"><button class="btn gold lg" data-a="tab" data-v="menu">Order now</button><button class="btn ghost lg" data-a="tab" data-v="orders">Track my order</button><button class="btn ghost lg" data-a="times">🕒 Canteen timings</button></div></div>'
   +'<div class="xstage rise d4"><div id="dosaWrap"><canvas class="dz" id="dosa" width="56" height="40" aria-label="Pixel art chicken biryani with raita and salan"></canvas></div><span class="xhint">Tap the biryani!</span></div></section>'
+  +(showTimes?timesCard():'')
   +(mq?'<div class="xmq" aria-hidden="true"><div class="xtrack">'+set+set+'</div></div>':'')
   +'<div class="stats"><div class="stat"><b data-n="'+av+'">0</b><span class="mut">items available now</span></div><div class="stat"><b data-n="'+prep+'">0</b><span class="mut">orders in the kitchen</span></div><div class="stat"><b data-n="'+rdy+'">0</b><span class="mut">orders ready to collect</span></div></div>'
   +'<h2 style="margin:6px 0 4px;font-weight:800">How it works</h2><div class="how"><div class="card"><div class="n">1</div><h3>Choose</h3><p class="mut">Search the menu, filter by category and add what you want.</p></div><div class="card"><div class="n">2</div><h3>Get your token</h3><p class="mut">Confirm with your name or roll number and your token appears instantly.</p></div><div class="card"><div class="n">3</div><h3>Collect</h3><p class="mut">When the status says Ready, show your token at the counter.</p></div></div>'}
@@ -360,11 +366,11 @@ function adminMenu(){
 function render(){
   $('#r-student').classList.toggle('on',role==='student');$('#r-admin').classList.toggle('on',role==='admin');
   const t=tab[role];
-  const tabs=role==='student'?[['home','🏠 Home'],['menu','🍽️ Menu'],['cart','🛒 Cart'+(cartCount()?' ('+cartCount()+')':'')],['orders','🧾 My orders']]:[['orders','Incoming orders'],['menu','Manage menu'],['pay','Payment QR'],['report','Sales report'],['team','Staff accounts']];
+  const tabs=role==='student'?[['home','🏠 Home'],['menu','🍽️ Menu'],['cart','🛒 Cart'+(cartCount()?' ('+cartCount()+')':'')],['orders','🧾 My orders']]:[['orders','Incoming orders'],['menu','Manage menu'],['pay','Payment QR'],['report','Sales report'],['team','Staff accounts'],['times','Timings']];
   $('#nav').innerHTML=tabs.map(x=>'<button data-a="tab" data-v="'+x[0]+'" class="'+(t===x[0]?'on':'')+'">'+x[1]+'</button>').join('');
   let h;
   if(role==='student')h=t==='home'?home():t==='menu'?studentMenu():t==='cart'?studentCart():studentOrders();
-  else h=!unlocked?adminGate():consoleBar()+(t==='orders'?adminOrders():t==='pay'?adminPay():t==='report'?adminReport():t==='team'?adminTeam():adminMenu()+(pe?peModal():''));
+  else h=!unlocked?adminGate():consoleBar()+(t==='orders'?adminOrders():t==='pay'?adminPay():t==='report'?adminReport():t==='team'?adminTeam():t==='times'?adminTimes():adminMenu()+(pe?peModal():''));
   const app=$('#app');app.className='';app.innerHTML=h;
   if(anim){void app.offsetWidth;if(!(role==='student'&&t==='home'))app.className='fade';anim=false}
   app.querySelectorAll('[data-n]').forEach(el=>{const n=+el.dataset.n;let s=null;const f=ts=>{s=s||ts;const p=Math.min((ts-s)/900,1);el.textContent=Math.round(n*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)});
@@ -377,7 +383,7 @@ function render(){
 function act(a,d){
   if(a==='role'||a==='tab'||a==='signout'){pe=null;payd=null}
   if(a==='role'){role=d.v;anim=true;sync()}
-  else if(a==='tab'){tab[role]=d.v;if(role==='admin'&&d.v==='report')loadRep();if(role==='admin'&&d.v==='team')loadTeam();if(d.v!=='orders')placed=null;anim=true;sync();window.scrollTo({top:0})}
+  else if(a==='tab'){tab[role]=d.v;if(role==='admin'&&d.v==='report')loadRep();if(role==='admin'&&d.v==='team')loadTeam();if(d.v==='times')tf=null;if(d.v!=='orders')placed=null;anim=true;sync();window.scrollTo({top:0})}
   else if(a==='cat'){cat=d.v}
   else if(a==='inc'){cart[d.id]=(cart[d.id]||0)+1;bumpFab=true;const m=menu.find(x=>x.id===d.id);if(m)toast('Added '+m.name)}
   else if(a==='dec'){cart[d.id]=(cart[d.id]||0)-1;if(cart[d.id]<=0)delete cart[d.id]}
@@ -397,6 +403,9 @@ function act(a,d){
   else if(a==='ocancel'){fetch('/api/orders/cancel',{method:'POST',headers:jh(),body:JSON.stringify({id:d.id,name:user})}).then(r=>r.json().then(x=>({ok:r.ok,x}))).then(({ok,x})=>{toast(ok?'Order cancelled':x.error||'Could not cancel');refresh()}).catch(()=>toast('Server not reachable'));return}
   else if(a==='markpaid'){fetch('/api/orders/paid',{method:'POST',headers:jh(),body:JSON.stringify({id:d.id})}).then(r=>r.json().then(x=>({ok:r.ok,x}))).then(({ok,x})=>{toast(ok?'Marked as paid':x.error||'Could not update');refresh()}).catch(()=>toast('Server not reachable'));return}
   else if(a==='reload'){loadRep();return}
+  else if(a==='times'){sync();showTimes=!showTimes}
+  else if(a==='tday'){const i=+d.v;tf.closedDays=tf.closedDays.includes(i)?tf.closedDays.filter(x=>x!==i):[...tf.closedDays,i].sort()}
+  else if(a==='savetimes'){if(!tf.open||!tf.close||tf.close<=tf.open){toast('Closing time must be after opening time');return}timings=JSON.parse(JSON.stringify(tf));sv('cq_timings',timings);toast('Timings saved')}
   else if(a==='addstaff'){fetch('/api/staff',{method:'POST',headers:jh(),body:JSON.stringify(nt)}).then(r=>r.json().then(x=>({ok:r.ok,x}))).then(({ok,x})=>{if(ok){nt={id:'',name:'',pin:''};toast('Staff account added')}else toast(x.error||'Could not add');loadTeam()}).catch(()=>toast('Server not reachable'));return}
   else if(a==='delstaff'){if(!confirm('Remove '+d.id+'?'))return;fetch('/api/staff?id='+encodeURIComponent(d.id),{method:'DELETE',headers:jh()}).then(r=>r.json().then(x=>({ok:r.ok,x}))).then(({ok,x})=>{toast(ok?'Staff removed':x.error||'Could not remove');loadTeam()}).catch(()=>toast('Server not reachable'));return}
   else if(a==='filter'){filter=d.v}
@@ -424,7 +433,7 @@ function act(a,d){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled){if(b.dataset.a==='inc')fly(b);act(b.dataset.a,b.dataset)}});
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.dataset.m==='name')nameDraft=t.value;else if(t.dataset.m==='note')note=t.value;else if(t.dataset.m==='pin')pin=t.value;else if(t.dataset.m==='spw')spw=t.value;else if((t.dataset.m||'').startsWith('nt-'))nt[t.dataset.m.slice(3)]=t.value;else if(t.dataset.m==='sid')sid=t.value;
+  if(t.dataset.m==='name')nameDraft=t.value;else if(t.dataset.m==='note')note=t.value;else if(t.dataset.m==='pin')pin=t.value;else if(t.dataset.m==='spw')spw=t.value;else if((t.dataset.m||'').startsWith('tm-')){tf=tf||JSON.parse(JSON.stringify(timings));tf[t.dataset.m.slice(3)]=t.value}else if((t.dataset.m||'').startsWith('nt-'))nt[t.dataset.m.slice(3)]=t.value;else if(t.dataset.m==='sid')sid=t.value;
   else if(t.dataset.m==='q'){q=t.value;$('#grid').innerHTML=menuGrid()}
   else if(t.dataset.m==='upi'){if(payd)payd.upi=t.value}
   else if(t.dataset.m==='payref'){payref=t.value}

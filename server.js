@@ -35,6 +35,7 @@ function createApp(dataDir) {
   db.students = db.students || {};
   db.pay = db.pay || { qr: '', upi: '' };
   db.staff = db.staff || {};
+  db.timings = db.timings || { open: '08:00', close: '17:00', closedDays: [0], note: '' };
   // accounts from the STAFF setting are always kept in sync; accounts added in the console are stored in the data file
   for (const [id, u] of Object.entries(STAFF)) db.staff[id.toUpperCase()] = { name: String(u.name || id), pw: hashPw(String(u.pw)), env: true };
   save();
@@ -112,7 +113,7 @@ function createApp(dataDir) {
     if (p === '/api/state' && m === 'GET') {
       const name = (url.searchParams.get('name') || '').trim().toLowerCase();
       const orders = staff ? db.orders : name && canSee(name) ? db.orders.filter(o => o.name.toLowerCase() === name) : [];
-      return send(200, { menu: db.menu, orders, pay: db.pay });
+      return send(200, { menu: db.menu, orders, pay: db.pay, timings: db.timings });
     }
     if (p === '/api/orders' && m === 'POST') {
       const name = stu ? stu.name : String(b.name || '').trim().slice(0, 40);
@@ -129,6 +130,14 @@ function createApp(dataDir) {
       const o = { id: 'o' + Date.now() + Math.random().toString(36).slice(2, 6), token: ++db.seq, name, items, total: items.reduce((s, i) => s + i.price * i.qty, 0), note: String(b.note || '').trim().slice(0, 200), pay: b.pay && (db.pay.qr || db.pay.upi) ? { ref: String(b.pay.ref || '').trim().slice(0, 60) } : null, status: 'Received', paid: false, time: Date.now() };
       db.orders.push(o); save();
       return send(201, o);
+    }
+    if (p === '/api/timings' && m === 'PUT') {
+      if (!staff) return send(403, { error: 'Staff sign-in required' });
+      const hm = /^([01]\d|2[0-3]):[0-5]\d$/;
+      if (!hm.test(b.open) || !hm.test(b.close) || b.close <= b.open) return send(400, { error: 'Closing time must be after opening time' });
+      if (!Array.isArray(b.closedDays)) return send(400, { error: 'Invalid days' });
+      const cd = [...new Set(b.closedDays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort();
+      db.timings = { open: b.open, close: b.close, closedDays: cd, note: '' }; save(); return send(200, { ok: true });
     }
     if (p === '/api/pay' && m === 'PUT') {
       if (!staff) return send(403, { error: 'Staff sign-in required' });
