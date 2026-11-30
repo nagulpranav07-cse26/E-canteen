@@ -54,6 +54,12 @@ test('accounts, cancel, payment, report', async () => {
     assert.strictEqual((await call('DELETE', '/api/staff?id=STAFF01', null, staff)).status, 400);
     assert.strictEqual((await call('DELETE', '/api/staff?id=STAFF03', null, staff)).status, 200);
     assert.strictEqual((await call('GET', '/api/staff', null, mala)).status, 403);
+    // canteen timings: anyone can read them, only staff can change them
+    assert.strictEqual((await call('GET', '/api/state')).data.timings.open, '08:00');
+    assert.strictEqual((await call('PUT', '/api/timings', { open: '09:00', close: '18:00', closedDays: [0] }, asha)).status, 403);
+    assert.strictEqual((await call('PUT', '/api/timings', { open: '18:00', close: '09:00', closedDays: [0] }, staff)).status, 400);
+    assert.strictEqual((await call('PUT', '/api/timings', { open: '09:00', close: '18:00', closedDays: [0, 6, 9] }, staff)).status, 200);
+    assert.deepStrictEqual((await call('GET', '/api/state')).data.timings, { open: '09:00', close: '18:00', closedDays: [0, 6], note: '' });
     // report ignores cancelled orders
     assert.strictEqual((await call('GET', '/api/report')).status, 403);
     const r = (await call('GET', '/api/report', null, staff)).data;
