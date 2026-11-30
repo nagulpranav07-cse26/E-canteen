@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: ecanteen
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: SECRET
+        generateValue: true
+      - key: STAFF
+        sync: false

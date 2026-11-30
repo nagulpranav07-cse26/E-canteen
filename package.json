@@ -1,0 +1,11 @@
+{
+  "name": "ecanteen-backend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "build": "node -e \"JSON.parse(require('fs').readFileSync('seed/menu.json'));require('fs').accessSync('public/index.html');console.log('build ok')\""
+  },
+  "engines": { "node": ">=20" }
+}
